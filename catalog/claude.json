@@ -1,0 +1,1168 @@
+{
+  "catalog_version": "2026-11-04.1",
+  "product": "claude",
+  "basis": [
+    "06_도구설계_원격명령재구성.md 4.1~4.3, 6.1, 6.3",
+    "05_연구설계_데스크톱앱원격제어.md 7.1, 7.3",
+    "조사자료/J_claude_dispatch_facts.md 2.2",
+    "도구/수집대상_목록.md (기존 수집 스크립트 5개의 대상)",
+    "관찰기록/06_S3_휴대폰원격입력.md",
+    "관찰기록/07_S4_휴대폰에서세션시작.md",
+    "수집 S1~S4 수집본의 로그·세션 파일 형식 확인(2026-11-04)"
+  ],
+  "notes": [
+    "collection_path 는 기존 수집본 안의 상대 경로 패턴이다. 구분자는 역슬래시, '*'는 한 단계, '**'는 여러 단계, 'context.json:$.키'는 context.json 의 값이다.",
+    "collection_path 가 목록이면 그중 하나라도 맞으면 된다(MSIX 가상화로 위치가 두 곳일 수 있다).",
+    "list_rows 는 수집대상_목록.md 1장 표의 행 번호(예: 1.1나-6 = 1.1절 (나) 표 6번째 행)이다. 행 하나가 제품마다 여러 항목으로 나뉘면 같은 행 번호가 여러 항목에 들어간다.",
+    "child_of 가 있는 항목은 상위 항목 안의 특정 파일이다(파서·지표와의 대응용). 별도 수집 동작은 하지 않는다.",
+    "from_script 가 null 인 항목은 기존 스크립트 5개에 없고 파서와 설계서가 요구하는 대상이다."
+  ],
+  "signatures": [
+    {
+      "id": "claude.w.appx",
+      "device": "W",
+      "kind": "appx_family",
+      "value": "*Claude_*",
+      "collection_path": "context.json:$.appx_packages[*].PackageFamilyName",
+      "role": "installed"
+    },
+    {
+      "id": "claude.w.pkg_dir",
+      "device": "W",
+      "kind": "path_exists",
+      "value": "%LOCALAPPDATA%\\Packages\\*Claude_*",
+      "collection_path": "pkg_*Claude_*",
+      "role": "installed"
+    },
+    {
+      "id": "claude.w.claude_exe",
+      "device": "W",
+      "kind": "file_exists",
+      "value": "%USERPROFILE%\\.local\\bin\\claude.exe",
+      "collection_path": "context.json:$.claude_exe",
+      "role": "installed"
+    },
+    {
+      "id": "claude.w.cowork_service",
+      "device": "W",
+      "kind": "service",
+      "value": "CoworkVMService*",
+      "collection_path": "context.json:$.services[*].Name",
+      "role": "installed"
+    },
+    {
+      "id": "claude.w.cowork_proc",
+      "device": "W",
+      "kind": "process",
+      "value": "cowork-svc.exe",
+      "collection_path": "context.json:$.procs[*].Name",
+      "role": "installed"
+    },
+    {
+      "id": "claude.w.desktop_proc",
+      "device": "W",
+      "kind": "process",
+      "value": "claude.exe",
+      "collection_path": "context.json:$.procs[*].Name",
+      "role": "installed"
+    },
+    {
+      "id": "claude.w.dot_claude",
+      "device": "W",
+      "kind": "path_exists",
+      "value": "%USERPROFILE%\\.claude",
+      "collection_path": "dot_claude",
+      "role": "used"
+    },
+    {
+      "id": "claude.w.dot_claude_json",
+      "device": "W",
+      "kind": "file_exists",
+      "value": "%USERPROFILE%\\.claude.json",
+      "collection_path": "dot_claude.json",
+      "role": "used"
+    },
+    {
+      "id": "claude.w.claude_data",
+      "device": "W",
+      "kind": "path_exists",
+      "value": "%LOCALAPPDATA%\\Claude-Data\\*Claude_*",
+      "collection_path": "localappdata_claude-data\\*",
+      "role": "used"
+    },
+    {
+      "id": "claude.w.transcripts",
+      "device": "W",
+      "kind": "file_exists",
+      "value": "%USERPROFILE%\\.claude\\projects\\*\\*.jsonl",
+      "collection_path": "dot_claude\\projects\\*\\*.jsonl",
+      "role": "used"
+    },
+    {
+      "id": "claude.w.code_tab_sessions",
+      "device": "W",
+      "kind": "file_exists",
+      "value": "%LOCALAPPDATA%\\Claude-Data\\*Claude_*\\claude-code-sessions\\**\\local_*.json",
+      "collection_path": [
+        "localappdata_claude-data\\*\\claude-code-sessions\\**\\local_*.json",
+        "pkg_*Claude_*\\LocalCache\\Roaming\\Claude\\claude-code-sessions\\**\\local_*.json"
+      ],
+      "role": "used"
+    },
+    {
+      "id": "claude.a.package",
+      "device": "A",
+      "kind": "android_package",
+      "value": "com.anthropic.claude",
+      "collection_path": "packages_all.txt",
+      "role": "installed",
+      "line_regex": "^package:{value}(\\s|$)"
+    },
+    {
+      "id": "claude.a.package_dump",
+      "device": "A",
+      "kind": "file_exists",
+      "value": "dumpsys package com.anthropic.claude",
+      "collection_path": "package_com.anthropic.claude.txt",
+      "role": "installed"
+    },
+    {
+      "id": "claude.a.usage",
+      "device": "A",
+      "kind": "file_exists",
+      "value": "dumpsys usagestats",
+      "collection_path": "usagestats.txt",
+      "role": "used",
+      "line_regex": "type=(?:ACTIVITY_RESUMED|ACTIVITY_PAUSED|MOVE_TO_FOREGROUND|MOVE_TO_BACKGROUND)\\s+package=com\\.anthropic\\.claude\\b",
+      "note": "앱 전면·후면 전환 이벤트 줄이 있으면 사용 흔적. 줄 수와 시각 범위를 근거로 남긴다."
+    },
+    {
+      "id": "claude.a.l2_cache_db",
+      "device": "A",
+      "kind": "file_exists",
+      "value": "app data: databases/*_claude_cache.db",
+      "collection_path": "*.tar!com.anthropic.claude/databases/*_claude_cache.db",
+      "role": "used",
+      "note": "L2 추출본(tar) 안의 경로. 내용 해석은 파서 몫이다."
+    }
+  ],
+  "artifacts": [
+    {
+      "id": "claude.dot_claude",
+      "device": "W",
+      "path": "%USERPROFILE%\\.claude",
+      "collection_path": "dot_claude",
+      "method": "copy",
+      "volatility": 5,
+      "parser": "claude_transcript",
+      "required": true,
+      "basis": [
+        "설계서 06 4.1~4.2, 6.1, 6.3",
+        "도구/수집대상_목록.md 1.1(가)"
+      ],
+      "from_script": "collect_win.ps1",
+      "list_rows": [
+        "1.1가-1"
+      ],
+      "broad": true
+    },
+    {
+      "id": "claude.transcripts",
+      "device": "W",
+      "path": "%USERPROFILE%\\.claude\\projects\\*\\*.jsonl",
+      "collection_path": "dot_claude\\projects\\*\\*.jsonl",
+      "method": "copy",
+      "volatility": 5,
+      "parser": "claude_transcript",
+      "required": true,
+      "basis": [
+        "설계서 06 4.1~4.2, 6.1, 6.3",
+        "05_연구설계_데스크톱앱원격제어.md 7.1"
+      ],
+      "from_script": "collect_win.ps1",
+      "list_rows": [],
+      "child_of": "claude.dot_claude"
+    },
+    {
+      "id": "claude.subagent_transcripts",
+      "device": "W",
+      "path": "%USERPROFILE%\\.claude\\projects\\*\\*\\subagents\\agent-*.jsonl",
+      "collection_path": "dot_claude\\projects\\*\\*\\subagents\\agent-*.jsonl",
+      "method": "copy",
+      "volatility": 5,
+      "parser": "claude_transcript",
+      "required": false,
+      "basis": [
+        "설계서 06 4.1~4.2, 6.1, 6.3"
+      ],
+      "from_script": "collect_win.ps1",
+      "list_rows": [],
+      "child_of": "claude.dot_claude"
+    },
+    {
+      "id": "claude.cli_sessions",
+      "device": "W",
+      "path": "%USERPROFILE%\\.claude\\sessions\\*.json",
+      "collection_path": "dot_claude\\sessions\\*.json",
+      "method": "copy",
+      "volatility": 5,
+      "parser": "claude_desktop",
+      "required": false,
+      "basis": [
+        "설계서 06 4.1~4.2, 6.1, 6.3"
+      ],
+      "from_script": "collect_win.ps1",
+      "list_rows": [],
+      "child_of": "claude.dot_claude"
+    },
+    {
+      "id": "claude.scheduled_tasks",
+      "device": "W",
+      "path": "%USERPROFILE%\\.claude\\scheduled-tasks\\*\\SKILL.md",
+      "collection_path": "dot_claude\\scheduled-tasks\\*\\SKILL.md",
+      "method": "copy",
+      "volatility": 5,
+      "parser": "claude_desktop",
+      "required": false,
+      "basis": [
+        "설계서 06 4.1~4.2, 6.1, 6.3"
+      ],
+      "from_script": "collect_win.ps1",
+      "list_rows": [],
+      "child_of": "claude.dot_claude"
+    },
+    {
+      "id": "claude.file_history",
+      "device": "W",
+      "path": "%USERPROFILE%\\.claude\\file-history",
+      "collection_path": "dot_claude\\file-history\\**",
+      "method": "copy",
+      "volatility": 5,
+      "parser": null,
+      "required": false,
+      "basis": [
+        "설계서 06 4.1~4.2, 6.1, 6.3"
+      ],
+      "from_script": "collect_win.ps1",
+      "list_rows": [],
+      "child_of": "claude.dot_claude"
+    },
+    {
+      "id": "claude.credentials",
+      "device": "W",
+      "path": "%USERPROFILE%\\.claude\\.credentials.json",
+      "collection_path": "dot_claude\\.credentials.json",
+      "method": "hash_only",
+      "volatility": 5,
+      "parser": null,
+      "required": false,
+      "basis": [
+        "설계서 4.3.3(자격 증명은 해시만)",
+        "05 16장"
+      ],
+      "from_script": null,
+      "list_rows": [],
+      "child_of": "claude.dot_claude",
+      "note": "현행 collect_win.ps1 은 .claude 전체를 복사한다. 새 수집기는 이 파일을 복사하지 않고 해시만 남긴다."
+    },
+    {
+      "id": "claude.dot_claude_json",
+      "device": "W",
+      "path": "%USERPROFILE%\\.claude.json",
+      "collection_path": "dot_claude.json",
+      "method": "copy",
+      "volatility": 5,
+      "parser": "claude_desktop",
+      "required": true,
+      "basis": [
+        "설계서 06 4.1~4.2, 6.1, 6.3",
+        "관찰기록/07_S4_휴대폰에서세션시작.md"
+      ],
+      "from_script": "collect_win.ps1",
+      "list_rows": [
+        "1.1가-2"
+      ]
+    },
+    {
+      "id": "claude.dot_claude_json_backup",
+      "device": "W",
+      "path": "%USERPROFILE%\\.claude.json.backup*",
+      "collection_path": "home_.claude.json.backup*",
+      "method": "copy",
+      "volatility": 5,
+      "parser": null,
+      "required": false,
+      "basis": [
+        "설계서 06 4.1~4.2, 6.1, 6.3 (.claude.json 백업)"
+      ],
+      "from_script": "collect_win.ps1",
+      "list_rows": [
+        "1.1가-3"
+      ]
+    },
+    {
+      "id": "claude.temp_claude",
+      "device": "W",
+      "path": "%TEMP%\\claude",
+      "collection_path": "temp_claude",
+      "method": "copy",
+      "volatility": 5,
+      "parser": null,
+      "required": false,
+      "basis": [
+        "도구/수집대상_목록.md 1.1(나) 첨부 이미지 임시 저장"
+      ],
+      "from_script": "collect_win.ps1",
+      "list_rows": [
+        "1.1나-1"
+      ],
+      "broad": true
+    },
+    {
+      "id": "claude.cli_nodejs",
+      "device": "W",
+      "path": "%LOCALAPPDATA%\\claude-cli-nodejs",
+      "collection_path": "localappdata_claude-cli-nodejs",
+      "method": "copy",
+      "volatility": 5,
+      "parser": null,
+      "required": false,
+      "basis": [
+        "설계서 4.1(코드에만 있는 대상)"
+      ],
+      "from_script": "collect_win.ps1",
+      "list_rows": [
+        "1.1나-2"
+      ],
+      "broad": true
+    },
+    {
+      "id": "claude.cache_claude",
+      "device": "W",
+      "path": "%USERPROFILE%\\.cache\\claude",
+      "collection_path": "cache_claude",
+      "method": "copy",
+      "volatility": 5,
+      "parser": null,
+      "required": false,
+      "basis": [
+        "설계서 4.1(코드에만 있는 대상)"
+      ],
+      "from_script": "collect_win.ps1",
+      "list_rows": [
+        "1.1나-3"
+      ],
+      "broad": true
+    },
+    {
+      "id": "claude.local_state_claude",
+      "device": "W",
+      "path": "%USERPROFILE%\\.local\\state\\claude",
+      "collection_path": "local_state_claude",
+      "method": "copy",
+      "volatility": 5,
+      "parser": null,
+      "required": false,
+      "basis": [
+        "설계서 4.1(코드에만 있는 대상)"
+      ],
+      "from_script": "collect_win.ps1",
+      "list_rows": [
+        "1.1나-4"
+      ],
+      "broad": true
+    },
+    {
+      "id": "claude.appdata_claude",
+      "device": "W",
+      "path": "%APPDATA%\\Claude",
+      "collection_path": "appdata_claude",
+      "method": "copy",
+      "volatility": 5,
+      "parser": null,
+      "required": false,
+      "basis": [
+        "05_연구설계_데스크톱앱원격제어.md 7.1 (%APPDATA%\\Claude, 있으면)"
+      ],
+      "from_script": "collect_win.ps1",
+      "list_rows": [
+        "1.1나-5"
+      ],
+      "broad": true
+    },
+    {
+      "id": "claude.localappdata_claude",
+      "device": "W",
+      "path": "%LOCALAPPDATA%\\Claude",
+      "collection_path": "localappdata_claude",
+      "method": "copy",
+      "volatility": 5,
+      "parser": "claude_main_log",
+      "required": true,
+      "basis": [
+        "설계서 06 4.1~4.2, 6.1, 6.3",
+        "J 2.2"
+      ],
+      "from_script": "collect_win.ps1",
+      "list_rows": [
+        "1.1나-6"
+      ],
+      "broad": true
+    },
+    {
+      "id": "claude.main_log",
+      "device": "W",
+      "path": "%LOCALAPPDATA%\\Claude\\logs\\main.log",
+      "collection_path": [
+        "localappdata_claude\\logs\\main.log",
+        "pkg_*Claude_*\\LocalCache\\**\\logs\\main.log"
+      ],
+      "method": "copy",
+      "volatility": 5,
+      "parser": "claude_main_log",
+      "required": true,
+      "basis": [
+        "설계서 06 4.1~4.2, 6.1, 6.3",
+        "관찰기록/07_S4_휴대폰에서세션시작.md"
+      ],
+      "from_script": "collect_win.ps1",
+      "list_rows": [],
+      "child_of": "claude.localappdata_claude"
+    },
+    {
+      "id": "claude.rc_log",
+      "device": "W",
+      "path": "%LOCALAPPDATA%\\Claude\\logs\\remote-control.log",
+      "collection_path": [
+        "localappdata_claude\\logs\\remote-control.log",
+        "pkg_*Claude_*\\LocalCache\\**\\logs\\remote-control.log"
+      ],
+      "method": "copy",
+      "volatility": 5,
+      "parser": "claude_rc_log",
+      "required": true,
+      "basis": [
+        "설계서 06 4.1~4.2, 6.1, 6.3",
+        "관찰기록/07_S4_휴대폰에서세션시작.md"
+      ],
+      "from_script": "collect_win.ps1",
+      "list_rows": [],
+      "child_of": "claude.localappdata_claude"
+    },
+    {
+      "id": "claude.claude_data",
+      "device": "W",
+      "path": "%LOCALAPPDATA%\\Claude-Data",
+      "collection_path": "localappdata_claude-data",
+      "method": "copy",
+      "volatility": 5,
+      "parser": "claude_desktop",
+      "required": true,
+      "basis": [
+        "설계서 06 4.1~4.2, 6.1, 6.3",
+        "J 2.2"
+      ],
+      "from_script": "collect_win.ps1",
+      "list_rows": [
+        "1.1나-7"
+      ],
+      "broad": true
+    },
+    {
+      "id": "claude.code_tab_sessions",
+      "device": "W",
+      "path": "%LOCALAPPDATA%\\Claude-Data\\*Claude_*\\claude-code-sessions\\**\\local_*.json",
+      "collection_path": [
+        "localappdata_claude-data\\*\\claude-code-sessions\\**\\local_*.json",
+        "pkg_*Claude_*\\LocalCache\\Roaming\\Claude\\claude-code-sessions\\**\\local_*.json"
+      ],
+      "method": "copy",
+      "volatility": 5,
+      "parser": "claude_desktop",
+      "required": true,
+      "basis": [
+        "설계서 06 4.1~4.2, 6.1, 6.3",
+        "05_연구설계_데스크톱앱원격제어.md 7.1"
+      ],
+      "from_script": "collect_win.ps1",
+      "list_rows": [],
+      "child_of": "claude.claude_data"
+    },
+    {
+      "id": "claude.bridge_state",
+      "device": "W",
+      "path": "%LOCALAPPDATA%\\Claude-Data\\*Claude_*\\**\\bridge-state.json",
+      "collection_path": [
+        "localappdata_claude-data\\**\\bridge-state.json",
+        "pkg_*Claude_*\\LocalCache\\Roaming\\Claude\\**\\bridge-state.json"
+      ],
+      "method": "copy",
+      "volatility": 5,
+      "parser": "claude_desktop",
+      "required": false,
+      "basis": [
+        "설계서 06 4.1~4.2, 6.1, 6.3",
+        "05_연구설계_데스크톱앱원격제어.md 7.1"
+      ],
+      "from_script": "collect_win.ps1",
+      "list_rows": [],
+      "child_of": "claude.claude_data"
+    },
+    {
+      "id": "claude.remote_control_state",
+      "device": "W",
+      "path": "%LOCALAPPDATA%\\Claude-Data\\*Claude_*\\remote-control-state.json",
+      "collection_path": "localappdata_claude-data\\*\\remote-control-state.json",
+      "method": "copy",
+      "volatility": 5,
+      "parser": null,
+      "required": false,
+      "basis": [
+        "S1·S4 수집본 비교(S1 identities 비어 있음, S4 serve=on)"
+      ],
+      "from_script": "collect_win.ps1",
+      "list_rows": [],
+      "child_of": "claude.claude_data"
+    },
+    {
+      "id": "claude.idb_react_query",
+      "device": "W",
+      "path": "%LOCALAPPDATA%\\Claude-Data\\*Claude_*\\IndexedDB\\https_claude.ai_0.indexeddb.leveldb|https_claude.ai_0.indexeddb.blob",
+      "collection_path": [
+        "localappdata_claude-data\\*claude_*\\IndexedDB\\https_claude.ai_0.indexeddb.leveldb\\*",
+        "localappdata_claude-data\\*claude_*\\IndexedDB\\https_claude.ai_0.indexeddb.blob\\**",
+        "pkg_*Claude_*\\LocalCache\\Roaming\\Claude\\IndexedDB\\https_claude.ai_0.indexeddb.*\\**"
+      ],
+      "method": "copy",
+      "volatility": 5,
+      "parser": "claude_idb_sessions",
+      "required": false,
+      "basis": [
+        "09-1 9.1절",
+        "패키지 폴더는 Store 판 anthropicpbc.claude_<해시>, 홈페이지 설치본 claude_<해시> 모두 가능"
+      ],
+      "from_script": "collect_win.ps1",
+      "list_rows": [],
+      "child_of": "claude.claude_data"
+    },
+    {
+      "id": "claude.local_storage_drafts",
+      "device": "W",
+      "path": "%LOCALAPPDATA%\\Claude-Data\\*Claude_*\\Local Storage\\leveldb",
+      "collection_path": [
+        "localappdata_claude-data\\*claude_*\\Local Storage\\leveldb\\*",
+        "pkg_*Claude_*\\LocalCache\\Roaming\\Claude\\Local Storage\\leveldb\\*"
+      ],
+      "method": "copy",
+      "volatility": 5,
+      "parser": "claude_localstorage_drafts",
+      "required": false,
+      "basis": [
+        "09-1 9.2절",
+        "composer-draft:* 키의 Live·Deleted 레코드, 값의 owner 필드는 읽지 않는다"
+      ],
+      "from_script": "collect_win.ps1",
+      "list_rows": [],
+      "child_of": "claude.claude_data"
+    },
+    {
+      "id": "claude.programdata",
+      "device": "W",
+      "path": "%ProgramData%\\*Claude*|*Anthropic*|*Cowork*",
+      "collection_path": "programdata_*",
+      "method": "copy",
+      "volatility": 5,
+      "parser": null,
+      "required": false,
+      "basis": [
+        "설계서 4.1(ProgramData 서비스 폴더)"
+      ],
+      "from_script": "collect_win.ps1",
+      "list_rows": [
+        "1.1나-12"
+      ],
+      "broad": true
+    },
+    {
+      "id": "claude.pkg_localcache",
+      "device": "W",
+      "path": "%LOCALAPPDATA%\\Packages\\*Claude_*\\LocalCache",
+      "collection_path": "pkg_*Claude_*\\LocalCache",
+      "method": "copy",
+      "volatility": 5,
+      "parser": "claude_main_log",
+      "required": true,
+      "basis": [
+        "설계서 06 4.1~4.2, 6.1, 6.3",
+        "J 2.2"
+      ],
+      "from_script": "collect_win.ps1",
+      "list_rows": [
+        "1.1나-14"
+      ],
+      "broad": true
+    },
+    {
+      "id": "claude.pkg_localstate",
+      "device": "W",
+      "path": "%LOCALAPPDATA%\\Packages\\*Claude_*\\LocalState",
+      "collection_path": "pkg_*Claude_*\\LocalState",
+      "method": "copy",
+      "volatility": 5,
+      "parser": null,
+      "required": false,
+      "basis": [
+        "도구/수집대상_목록.md 1.1(나)"
+      ],
+      "from_script": "collect_win.ps1",
+      "list_rows": [
+        "1.1나-15"
+      ],
+      "broad": true
+    },
+    {
+      "id": "claude.pkg_roamingstate",
+      "device": "W",
+      "path": "%LOCALAPPDATA%\\Packages\\*Claude_*\\RoamingState",
+      "collection_path": "pkg_*Claude_*\\RoamingState",
+      "method": "copy",
+      "volatility": 5,
+      "parser": null,
+      "required": false,
+      "basis": [
+        "도구/수집대상_목록.md 1.1(나)"
+      ],
+      "from_script": "collect_win.ps1",
+      "list_rows": [
+        "1.1나-16"
+      ],
+      "broad": true
+    },
+    {
+      "id": "claude.pkg_settings",
+      "device": "W",
+      "path": "%LOCALAPPDATA%\\Packages\\*Claude_*\\Settings",
+      "collection_path": "pkg_*Claude_*\\Settings",
+      "method": "copy",
+      "volatility": 5,
+      "parser": null,
+      "required": false,
+      "basis": [
+        "도구/수집대상_목록.md 1.1(나)"
+      ],
+      "from_script": "collect_win.ps1",
+      "list_rows": [
+        "1.1나-17"
+      ],
+      "broad": true
+    },
+    {
+      "id": "claude.meta_local_share",
+      "device": "W",
+      "path": "%USERPROFILE%\\.local\\share\\claude",
+      "collection_path": "meta_local_share_claude",
+      "method": "list_hash",
+      "volatility": 5,
+      "parser": null,
+      "required": false,
+      "basis": [
+        "도구/수집대상_목록.md 1.1(다) 설치 폴더"
+      ],
+      "from_script": "collect_win.ps1",
+      "list_rows": [
+        "1.1다-1"
+      ]
+    },
+    {
+      "id": "claude.meta_anthropicclaude",
+      "device": "W",
+      "path": "%LOCALAPPDATA%\\AnthropicClaude",
+      "collection_path": "meta_localappdata_anthropicclaude",
+      "method": "list_hash",
+      "volatility": 5,
+      "parser": null,
+      "required": false,
+      "basis": [
+        "도구/수집대상_목록.md 1.1(다)"
+      ],
+      "from_script": "collect_win.ps1",
+      "list_rows": [
+        "1.1다-2"
+      ]
+    },
+    {
+      "id": "claude.appx_packages",
+      "device": "W",
+      "path": "Get-AppxPackage (AnthropicPBC.Claude*|Claude|*Anthropic*)",
+      "collection_path": "context.json:$.appx_packages",
+      "method": "command",
+      "volatility": 5,
+      "parser": null,
+      "required": true,
+      "basis": [
+        "설계서 06 4.1~4.2, 6.1, 6.3 4.2",
+        "도구/수집대상_목록.md 1.1(라)"
+      ],
+      "from_script": "collect_win.ps1",
+      "list_rows": [
+        "1.1라-4"
+      ]
+    },
+    {
+      "id": "claude.procs",
+      "device": "W",
+      "path": "Get-CimInstance Win32_Process (claude%, cowork%)",
+      "collection_path": "context.json:$.procs",
+      "method": "command",
+      "volatility": 5,
+      "parser": null,
+      "required": true,
+      "basis": [
+        "설계서 06 4.1~4.2, 6.1, 6.3 4.2(실행 상태)"
+      ],
+      "from_script": "collect_win.ps1",
+      "list_rows": [
+        "1.1라-6"
+      ]
+    },
+    {
+      "id": "claude.claude_exe",
+      "device": "W",
+      "path": "%USERPROFILE%\\.local\\bin\\claude.exe",
+      "collection_path": "context.json:$.claude_exe",
+      "method": "list_hash",
+      "volatility": 5,
+      "parser": null,
+      "required": false,
+      "basis": [
+        "도구/수집대상_목록.md 1.1(라) 메타데이터·해시"
+      ],
+      "from_script": "collect_win.ps1",
+      "list_rows": [
+        "1.1라-7"
+      ]
+    },
+    {
+      "id": "claude.installed_versions",
+      "device": "W",
+      "path": "%USERPROFILE%\\.local\\share\\claude\\versions",
+      "collection_path": "context.json:$.installed_versions",
+      "method": "command",
+      "volatility": 5,
+      "parser": null,
+      "required": false,
+      "basis": [
+        "도구/수집대상_목록.md 1.1(라)"
+      ],
+      "from_script": "collect_win.ps1",
+      "list_rows": [
+        "1.1라-8"
+      ]
+    },
+    {
+      "id": "claude.version_cmd",
+      "device": "W",
+      "path": "claude --version",
+      "collection_path": "context.json:$.claude_version_cmd",
+      "method": "command",
+      "volatility": 5,
+      "parser": null,
+      "required": false,
+      "basis": [
+        "도구/수집대상_목록.md 1.1(라) -RunVersion 일 때만"
+      ],
+      "from_script": "collect_win.ps1",
+      "list_rows": [
+        "1.1라-9"
+      ]
+    },
+    {
+      "id": "claude.permission_mode",
+      "device": "W",
+      "path": "%USERPROFILE%\\.claude\\settings.json#permissions.defaultMode",
+      "collection_path": "context.json:$.permission_mode",
+      "method": "command",
+      "volatility": 5,
+      "parser": null,
+      "required": false,
+      "basis": [
+        "도구/수집대상_목록.md 1.1(라)"
+      ],
+      "from_script": "collect_win.ps1",
+      "list_rows": [
+        "1.1라-10"
+      ]
+    },
+    {
+      "id": "claude.prefetch",
+      "device": "W",
+      "path": "%SystemRoot%\\Prefetch\\CLAUDE*.pf",
+      "collection_path": "prefetch\\CLAUDE*.pf",
+      "method": "copy",
+      "volatility": 6,
+      "parser": null,
+      "required": false,
+      "basis": [
+        "도구/수집대상_목록.md 1.2",
+        "설계서 6.2(2차 구현)"
+      ],
+      "from_script": "collect_win_bundle_end.ps1",
+      "list_rows": [
+        "1.2-6"
+      ]
+    },
+    {
+      "id": "claude.a.package_dump",
+      "device": "A",
+      "adb": "dumpsys package com.anthropic.claude",
+      "collection_path": "package_com.anthropic.claude.txt",
+      "method": "command",
+      "volatility": 3,
+      "parser": "android_l1",
+      "required": true,
+      "basis": [
+        "설계서 06 4.1~4.2, 6.1, 6.3 6.3(uid)"
+      ],
+      "from_script": "collect_android_l1.ps1",
+      "list_rows": [
+        "1.3-4"
+      ]
+    },
+    {
+      "id": "claude.a.l2_tar",
+      "device": "A",
+      "path": "L2 추출본 폴더(조사자가 추출, 앱을 열기 전)",
+      "collection_path": "com.anthropic.claude.tar",
+      "method": "list_hash",
+      "volatility": 4,
+      "parser": "android_claude_l2",
+      "required": true,
+      "basis": [
+        "설계서 4.3.2(import-l2)",
+        "6.3"
+      ],
+      "from_script": "hash_dir.ps1",
+      "list_rows": [
+        "1.5-1"
+      ],
+      "note": "hash_dir.ps1 은 폴더의 목록·해시(manifest.csv)만 만든다."
+    },
+    {
+      "id": "claude.a.l2_cache_db",
+      "device": "A",
+      "path": "com.anthropic.claude/databases/*_claude_cache.db",
+      "collection_path": "*.tar!com.anthropic.claude/databases/*_claude_cache.db*",
+      "method": "copy",
+      "volatility": 4,
+      "parser": "android_claude_l2",
+      "required": true,
+      "basis": [
+        "설계서 6.3",
+        "관찰기록/06_S3_휴대폰원격입력.md"
+      ],
+      "from_script": null,
+      "list_rows": [],
+      "child_of": "claude.a.l2_tar",
+      "note": "본체와 -wal·-shm 을 모두 본다."
+    },
+    {
+      "id": "claude.a.l2_code_remote_prefs",
+      "device": "A",
+      "path": "com.anthropic.claude/shared_prefs/*_code_remote.xml",
+      "collection_path": "*.tar!com.anthropic.claude/shared_prefs/*_code_remote.xml",
+      "method": "copy",
+      "volatility": 4,
+      "parser": null,
+      "required": false,
+      "basis": [
+        "05 7.3"
+      ],
+      "from_script": null,
+      "list_rows": [],
+      "child_of": "claude.a.l2_tar"
+    },
+    {
+      "id": "claude.code_sessions_dir",
+      "device": "W",
+      "path": "%LOCALAPPDATA%\\Claude-Data\\*Claude_*\\claude-code-sessions",
+      "collection_path": "localappdata_claude-data\\*Claude_*\\claude-code-sessions",
+      "method": "copy",
+      "volatility": 5,
+      "parser": "claude_desktop",
+      "required": false,
+      "basis": [
+        "rcrecon 좁은 수집(2026-11-26)"
+      ],
+      "from_script": null,
+      "list_rows": [],
+      "child_of": "claude.claude_data",
+      "note": "좁은 수집(selective)에서 이 항목이 빠질 때 대신 수집하는 분석 대상 파일",
+      "name": "Code 탭 세션 폴더 전체(local_*.json, deleted_*, scheduled-tasks.json)"
+    },
+    {
+      "id": "claude.data_root_json",
+      "device": "W",
+      "path": "%LOCALAPPDATA%\\Claude-Data\\*Claude_*\\*.json",
+      "collection_path": "localappdata_claude-data\\*Claude_*\\*.json",
+      "method": "copy",
+      "volatility": 5,
+      "parser": "claude_desktop",
+      "required": false,
+      "basis": [
+        "rcrecon 좁은 수집(2026-11-26)"
+      ],
+      "from_script": null,
+      "list_rows": [],
+      "child_of": "claude.claude_data",
+      "note": "좁은 수집(selective)에서 이 항목이 빠질 때 대신 수집하는 분석 대상 파일",
+      "name": "Claude-Data 앱 폴더 바로 아래 설정·상태 JSON(config, claude_desktop_config, remote-control-state 등)"
+    },
+    {
+      "id": "claude.data_root_idx",
+      "device": "W",
+      "path": "%LOCALAPPDATA%\\Claude-Data\\*Claude_*\\*.idx",
+      "collection_path": "localappdata_claude-data\\*Claude_*\\*.idx",
+      "method": "copy",
+      "volatility": 5,
+      "parser": "claude_desktop",
+      "required": false,
+      "basis": [
+        "rcrecon 좁은 수집(2026-11-26)"
+      ],
+      "from_script": null,
+      "list_rows": [],
+      "child_of": "claude.claude_data",
+      "note": "좁은 수집(selective)에서 이 항목이 빠질 때 대신 수집하는 분석 대상 파일",
+      "name": "archived-sessions.idx"
+    },
+    {
+      "id": "claude.sentry_scope",
+      "device": "W",
+      "path": "%LOCALAPPDATA%\\Claude-Data\\*Claude_*\\sentry\\scope_v3.json",
+      "collection_path": "localappdata_claude-data\\*Claude_*\\sentry\\scope_v3.json",
+      "method": "copy",
+      "volatility": 5,
+      "parser": null,
+      "required": false,
+      "basis": [
+        "rcrecon 좁은 수집(2026-11-26)"
+      ],
+      "from_script": null,
+      "list_rows": [],
+      "child_of": "claude.claude_data",
+      "note": "좁은 수집(selective)에서 이 항목이 빠질 때 대신 수집하는 분석 대상 파일",
+      "name": "Sentry scope(앱 버전 확인)"
+    },
+    {
+      "id": "claude.pkg_logs",
+      "device": "W",
+      "path": "%LOCALAPPDATA%\\Packages\\*Claude_*\\LocalCache\\**\\logs\\*.log",
+      "collection_path": "pkg_*Claude_*\\LocalCache\\**\\logs\\*.log",
+      "method": "copy",
+      "volatility": 5,
+      "parser": "claude_main_log",
+      "required": false,
+      "basis": [
+        "rcrecon 좁은 수집(2026-11-26)"
+      ],
+      "from_script": null,
+      "list_rows": [],
+      "child_of": "claude.pkg_localcache",
+      "note": "좁은 수집(selective)에서 이 항목이 빠질 때 대신 수집하는 분석 대상 파일",
+      "name": "MSIX 가상화 위치의 앱 로그"
+    },
+    {
+      "id": "claude.dot_claude_backups",
+      "device": "W",
+      "path": "%USERPROFILE%\\.claude\\backups\\.claude.json.backup.*",
+      "collection_path": "dot_claude\\backups\\.claude.json.backup.*",
+      "method": "copy",
+      "volatility": 5,
+      "parser": "claude_desktop",
+      "required": false,
+      "basis": [
+        "rcrecon 좁은 수집(2026-11-26)"
+      ],
+      "from_script": null,
+      "list_rows": [],
+      "child_of": "claude.dot_claude",
+      "note": "좁은 수집(selective)에서 이 항목이 빠질 때 대신 수집하는 분석 대상 파일",
+      "name": ".claude.json 백업"
+    },
+    {
+      "id": "claude.settings_json",
+      "device": "W",
+      "path": "%USERPROFILE%\\.claude\\settings.json",
+      "collection_path": "dot_claude\\settings.json",
+      "method": "copy",
+      "volatility": 5,
+      "parser": null,
+      "required": false,
+      "basis": [
+        "rcrecon 좁은 수집(2026-11-26)"
+      ],
+      "from_script": null,
+      "list_rows": [],
+      "child_of": "claude.dot_claude",
+      "note": "좁은 수집(selective)에서 이 항목이 빠질 때 대신 수집하는 분석 대상 파일",
+      "name": "Claude Code 설정(권한 모드)"
+    }
+  ],
+  "rc_indicators": [
+    {
+      "id": "claude.rc.log_serving",
+      "artifact": "claude.rc_log",
+      "match_type": "regex",
+      "match": "\\] state \\S+ → serving\\b",
+      "meaning": "remote-control.log에 원격 제어 서버가 serving 상태로 바뀐 기록이 있음",
+      "basis": [
+        "설계서 06 4.1~4.2, 6.1, 6.3",
+        "관찰기록/07_S4_휴대폰에서세션시작.md"
+      ],
+      "example_loc": "L34"
+    },
+    {
+      "id": "claude.rc.log_admitted",
+      "artifact": "claude.rc_log",
+      "match_type": "regex",
+      "match": "\\] admitted \\([^)]*\\) session=cse_",
+      "meaning": "remote-control.log에 원격 세션(cse_)이 호스트에 받아들여진(admitted) 기록이 있음",
+      "basis": [
+        "설계서 06 4.1~4.2, 6.1, 6.3",
+        "관찰기록/07_S4_휴대폰에서세션시작.md"
+      ]
+    },
+    {
+      "id": "claude.rc.log_folder_added",
+      "artifact": "claude.rc_log",
+      "match_type": "regex",
+      "match": "\\] folder added: ",
+      "meaning": "remote-control.log에 원격 제어가 다룰 작업 폴더가 추가된 기록이 있음",
+      "basis": [
+        "설계서 06 4.1~4.2, 6.1, 6.3",
+        "관찰기록/07_S4_휴대폰에서세션시작.md"
+      ]
+    },
+    {
+      "id": "claude.rc.main_enabled",
+      "artifact": "claude.main_log",
+      "match_type": "regex",
+      "match": "\\] Remote control enabled: \\\"https://claude\\.ai/code/(?:session|cse)_",
+      "meaning": "main.log에 세션의 원격 제어가 켜져 원격 세션 주소가 발급된 기록이 있음",
+      "basis": [
+        "설계서 06 4.1~4.2, 6.1, 6.3",
+        "관찰기록/07_S4_휴대폰에서세션시작.md"
+      ]
+    },
+    {
+      "id": "claude.rc.main_first_turn",
+      "artifact": "claude.main_log",
+      "match_type": "regex",
+      "match": "\\[rcAutoEnable\\] verdict: enable=true\\b.*\\btrigger=first_turn\\b",
+      "meaning": "main.log에 첫 턴에서 원격 제어를 자동으로 켜기로 결정한(enable=true) 기록이 있음",
+      "basis": [
+        "설계서 06 4.1~4.2, 6.1, 6.3",
+        "관찰기록/07_S4_휴대폰에서세션시작.md"
+      ],
+      "note": "enable=false 판정(S1)은 원격 제어 흔적이 아니므로 enable=true 인 줄만 센다."
+    },
+    {
+      "id": "claude.rc.session_bridge_ids",
+      "artifact": "claude.code_tab_sessions",
+      "match_type": "json_key",
+      "match": "$.bridgeSessionIds",
+      "meaning": "Code 탭 세션 파일에 원격 세션(cse_) 연결 ID 목록이 비어 있지 않음",
+      "basis": [
+        "설계서 06 4.1~4.2, 6.1, 6.3",
+        "관찰기록/07_S4_휴대폰에서세션시작.md"
+      ],
+      "expect": "nonempty"
+    },
+    {
+      "id": "claude.rc.session_steered",
+      "artifact": "claude.code_tab_sessions",
+      "match_type": "json_key",
+      "match": "$.steeredByRemoteClient",
+      "meaning": "Code 탭 세션 파일에 원격 클라이언트가 세션을 조종했다는 표시가 있음",
+      "basis": [
+        "설계서 06 4.1~4.2, 6.1, 6.3",
+        "관찰기록/06_S3_휴대폰원격입력.md",
+        "관찰기록/07_S4_휴대폰에서세션시작.md"
+      ],
+      "expect": true
+    },
+    {
+      "id": "claude.rc.session_spawn",
+      "artifact": "claude.code_tab_sessions",
+      "match_type": "json_key",
+      "match": "$.remoteControlSpawn",
+      "meaning": "Code 탭 세션 파일에 원격 제어로 세션이 생성되었다는 정보(remoteControlSpawn)가 있음",
+      "basis": [
+        "설계서 06 4.1~4.2, 6.1, 6.3",
+        "관찰기록/07_S4_휴대폰에서세션시작.md"
+      ],
+      "expect": "nonempty"
+    },
+    {
+      "id": "claude.rc.surfaces_seen",
+      "artifact": "claude.dot_claude_json",
+      "match_type": "json_key",
+      "match": "$.remoteControlSurfacesSeen",
+      "meaning": ".claude.json에 원격 제어를 본 화면(예: mobile)이 기록되어 있음",
+      "basis": [
+        "05_연구설계_데스크톱앱원격제어.md 7.1",
+        "관찰기록/07_S4_휴대폰에서세션시작.md"
+      ],
+      "expect": "nonempty"
+    },
+    {
+      "id": "claude.rc.has_used",
+      "artifact": "claude.dot_claude_json",
+      "match_type": "json_key",
+      "match": "$.hasUsedRemoteControl",
+      "meaning": ".claude.json에 원격 제어를 사용한 적이 있다는 표시가 있음",
+      "basis": [
+        "설계서 4.1",
+        "05_연구설계_데스크톱앱원격제어.md 7.1"
+      ],
+      "expect": true,
+      "verified": false,
+      "note": "S1~S4 수집본에서는 이 키를 확인하지 못했다. 후보로만 둔다."
+    },
+    {
+      "id": "claude.rc.transcript_bridge",
+      "artifact": "claude.transcripts",
+      "match_type": "regex",
+      "match": "\\\"type\\\"\\s*:\\s*\\\"bridge-session\\\"",
+      "meaning": "세션 트랜스크립트에 원격 세션(cse_)과 연결된 bridge-session 레코드가 있음",
+      "basis": [
+        "설계서 06 4.1~4.2, 6.1, 6.3",
+        "05_연구설계_데스크톱앱원격제어.md 7.1"
+      ]
+    },
+    {
+      "id": "claude.rc.remote_control_state",
+      "artifact": "claude.remote_control_state",
+      "match_type": "json_key",
+      "match": "$.identities.*.serve",
+      "meaning": "remote-control-state.json에서 계정별 원격 제어 서비스가 켜져(serve=on) 있음",
+      "basis": [
+        "S1·S4 수집본 비교"
+      ],
+      "expect": "on"
+    },
+    {
+      "id": "claude.rc.l2_cowork_sessions",
+      "artifact": "claude.a.l2_cache_db",
+      "match_type": "tar_bytes",
+      "match": "cse_[0-9A-Za-z]{10,}",
+      "meaning": "Android 앱 claude_cache.db(cachedCoworkSessions 포함)와 WAL 안에 원격 세션 ID(cse_)가 들어 있음. 행 해석은 android_claude_l2 파서 몫임",
+      "basis": [
+        "설계서 06 4.1~4.2, 6.1, 6.3 6.3",
+        "관찰기록/06_S3_휴대폰원격입력.md",
+        "관찰기록/07_S4_휴대폰에서세션시작.md"
+      ],
+      "table": "cachedCoworkSessions"
+    }
+  ]
+}

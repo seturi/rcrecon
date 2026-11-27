@@ -1,0 +1,274 @@
+{
+  "ruleset": "claude",
+  "version": "1.6.0",
+  "date": "2026-11-27",
+  "basis_docs": [
+    "09-2_아티팩트분석_ClaudeCode_종료후.md",
+    "09_아티팩트분석_ClaudeCode.md(2판)",
+    "07_방향조정_호스트기반식별.md",
+    "01_연구설계서.md 3.1·5.1절(2026-11-18 결정)"
+  ],
+  "system_prompt_prefixes": [
+    "<task-notification",
+    "<agent-message"
+  ],
+  "rules": [
+    {
+      "id": "C-S1",
+      "type": "session_admitted_remote",
+      "scope": "session",
+      "level": "direct",
+      "conclusion": "remote",
+      "applies_to": "first_command",
+      "requires": [
+        "win_full"
+      ],
+      "desc": "remote-control.log에 세션의 cse로 admitted 줄이 있고, 같은 세션에 trigger=first_turn 판정이 없으면 세션이 원격(휴대폰 또는 claude.ai)에서 시작되었음. 첫 명령도 원격 입력임",
+      "basis": "09 6.6절(remote-control.log admitted)",
+      "short": "휴대폰이 세션 시작(admitted)"
+    },
+    {
+      "id": "C-S2",
+      "type": "session_first_turn",
+      "scope": "session",
+      "level": "direct",
+      "conclusion": "local",
+      "applies_to": "first_command",
+      "requires": [
+        "win_full"
+      ],
+      "params": {
+        "max_gap_ms": 15000
+      },
+      "desc": "main.log의 [rcAutoEnable] trigger=first_turn 판정이 세션 시작 직후에 있으면 세션이 PC에서 시작되었고 첫 명령은 PC 입력임",
+      "basis": "09 5.6절 R3(rcAutoEnable trigger=first_turn)",
+      "short": "PC 첫 턴으로 세션 시작"
+    },
+    {
+      "id": "C-S3",
+      "type": "bridge_record_absent",
+      "scope": "session",
+      "level": "context",
+      "conclusion": "remote",
+      "applies_to": "first_command",
+      "requires": [
+        "win_full"
+      ],
+      "desc": "원격 제어가 켜진 세션의 트랜스크립트에 bridge-session 레코드가 0개임. 09 2판 R2: 없다는 사실로 원격 꺼짐이나 원격 시작을 단정하지 않고 판정을 보류함(맥락 정보로만 실음)",
+      "basis": "09 2.6.2절 R1·R2(L1038-1039), 2.4절(bridge-session 기록 조건 미확인)",
+      "short": "브리지 레코드 없음"
+    },
+    {
+      "id": "C-S4",
+      "type": "session_steered_flag",
+      "scope": "session",
+      "level": "direct",
+      "conclusion": "session_remote_input",
+      "applies_to": "session",
+      "requires": [
+        "win_full"
+      ],
+      "desc": "Code 탭 세션 파일의 steeredByRemoteClient=true이면 그 세션에 원격 클라이언트의 입력이 있었음. 어느 프롬프트인지는 알려 주지 않으므로 프롬프트 출처를 정하지 않고 세션 단위 사실로 보고함. 가설(S3·S4 각 1개 표본), 혼합 세션과 제3자 시나리오로 검증함",
+      "basis": "09 4.6절 R2(steeredByRemoteClient)",
+      "short": "세션에 원격 입력 있음(steered)"
+    },
+    {
+      "id": "C-S5",
+      "type": "session_not_steered",
+      "scope": "session",
+      "level": "direct",
+      "conclusion": "local",
+      "applies_to": "all_commands",
+      "requires": [
+        "win_full"
+      ],
+      "desc": "steeredByRemoteClient=false. 원격 제어에 한 번도 연결되지 않은 세션(bridgeSessionIds 없음)이면 원격 입력이 들어올 수 없으므로 모든 프롬프트를 PC 입력으로 판정함(직접). 원격에 연결된 적이 있는 세션이면 이 값은 마지막 상태일 뿐이라(PC에서 다시 입력하면 false로 돌아감) 원격 입력이 없었다고 할 수 없으므로 정황 근거로만 씀",
+      "basis": "09-2 4장 C0·C1(steeredByRemoteClient는 마지막 상태)",
+      "short": "세션 마지막 상태 PC(steered=false)",
+      "params": {
+        "connected_level": "circumstantial"
+      }
+    },
+    {
+      "id": "C-S6",
+      "type": "session_spawn_flag",
+      "scope": "session",
+      "level": "direct",
+      "conclusion": "remote",
+      "applies_to": "first_command",
+      "requires": [
+        "win_full"
+      ],
+      "desc": "세션 파일에 remoteControlSpawn이 있으면 세션이 원격 요청으로 생성되었음. 첫 명령은 원격 입력임(C-S1과 독립된 두 번째 직접 근거)",
+      "basis": "09 4.6절 R3(remoteControlSpawn)",
+      "short": "원격 요청으로 세션 생성"
+    },
+    {
+      "id": "C-P4",
+      "type": "prompt_flag",
+      "scope": "prompt",
+      "level": "direct",
+      "conclusion": "remote|local",
+      "requires": [
+        "win_full"
+      ],
+      "params": {
+        "field": "queueSkipSlashCommands",
+        "true_means": "remote",
+        "false_means": "local",
+        "absent_as_false": true,
+        "kinds": [
+          "human"
+        ],
+        "desktop_session_only": true
+      },
+      "desc": "Desktop Code 탭 세션의 사람 프롬프트(origin.kind=human)에 queueSkipSlashCommands=true이면 원격 입력, 키가 없으면 PC 입력임. main.log sendMessage(C-P5)와 서로 독립된 원본이며 둘이 같은 결론이면 확정함. 터미널 CLI 세션(Code 탭 세션 파일 없음)에는 로컬 입력에도 이 표지가 붙는 경로가 3개 있어 정황 근거로만 씀. 하위 에이전트 보고(peer)는 제외",
+      "basis": "09-2 2.4~2.6절 T2·T4, 12장 5단계",
+      "short": "원격 전용 필드(queueSkip)"
+    },
+    {
+      "id": "C-P5",
+      "type": "local_input_log",
+      "scope": "prompt",
+      "level": "direct",
+      "conclusion": "local|remote",
+      "requires": [
+        "win_full"
+      ],
+      "params": {
+        "source_type": "claude_main_log",
+        "methods": [
+          "sendMessage"
+        ],
+        "window_ms": 1000,
+        "methods_first": [
+          "start"
+        ],
+        "first_window_ms": 15000,
+        "remote_first_raw_kind": "poll_received_work",
+        "methods_steer": [
+          "sendMessage",
+          "steer_flush"
+        ],
+        "steer_window_ms": 30000,
+        "match": "local",
+        "match_length": true,
+        "absence_requires_rc": true,
+        "absence_origin_kinds": [
+          "human"
+        ]
+      },
+      "desc": "enqueue ±1초 안에 같은 세션·같은 글자 수의 main.log LocalSessions.sendMessage 줄이 있으면 PC 입력. 줄이 없으면 원격 입력으로 추정하되(부재 판정), 원격 제어가 연결된 세션의 사람 입력(origin.kind=human)에만 적용함. 예약 작업과 동료 세션 전송도 이 줄을 남기지 않기 때문임. 첫 프롬프트는 LocalSessions.start(로컬)와 [sessions-api] Poll received work(원격)로 판정하고, 끼어들기는 30초 창을 씀. 트랜스크립트(C-P4)와 독립된 원본임",
+      "basis": "09-2 5.5절 M5·M6, 5.6절",
+      "short": "PC 화면 입력 로그"
+    },
+    {
+      "id": "C-M1",
+      "type": "remote_send_match",
+      "scope": "prompt",
+      "level": "cross_device",
+      "short": "휴대폰 전송 기록 UUID 일치",
+      "conclusion": "remote",
+      "requires": [
+        "and_l2"
+      ],
+      "params": {
+        "kinds": [
+          "send_succeeded"
+        ],
+        "device": "A"
+      },
+      "desc": "휴대폰 Sentry의 mobile_code_message_send_succeeded message_uuid가 호스트 사람 프롬프트 uuid와 같으면 그 프롬프트를 이 휴대폰이 보낸 것으로 특정함(프롬프트 단위 직접 키). 일치가 없으면 판정 불가이며 반대 결론을 내지 않음",
+      "basis": "09 10.5.6절(L8053-8059), S3·S4m"
+    },
+    {
+      "id": "C-M2",
+      "type": "remote_send_match",
+      "scope": "prompt",
+      "level": "cross_device",
+      "short": "휴대폰 응답 측정 UUID 일치",
+      "conclusion": "remote",
+      "requires": [
+        "and_l2"
+      ],
+      "candidate": true,
+      "params": {
+        "kinds": [
+          "ttft",
+          "first_text"
+        ],
+        "device": "A"
+      },
+      "desc": "휴대폰 Sentry의 claudeai.code.session.ttft·first_text user_message_uuid가 호스트 프롬프트 uuid와 같으면 이 휴대폰이 보낸 것으로 특정함. 근거 표본이 2건이라 후보로 둠",
+      "basis": "09 10.5절(L7973-8038, L8522)"
+    },
+    {
+      "id": "C-M3",
+      "type": "remote_send_absent_hint",
+      "scope": "prompt",
+      "level": "context",
+      "short": "다른 기기 입력 정황",
+      "conclusion": "other_device_hint",
+      "requires": [
+        "and_l2"
+      ],
+      "desc": "같은 기록 구간 안에서 send_succeeded 없이 mobile_code_message_sent만 있으면 이 휴대폰이 보내지 않은 원격 입력일 수 있음(추론). 출처를 정하지 않음",
+      "basis": "09 L8058, L8495, L8507(S4m P14·P16)"
+    },
+    {
+      "id": "C-P3",
+      "type": "app_foreground_at",
+      "scope": "prompt",
+      "level": "context",
+      "conclusion": "remote",
+      "requires": [
+        "and_l1"
+      ],
+      "desc": "enqueue 시각에 Claude 앱이 전면(ACTIVITY_RESUMED 이후 PAUSED 전)에 있었음. 단독으로는 출처를 정하지 않고 C-P1을 보강함. (2026-11-13 맥락으로 강등: S2의 PC 입력에서도 거의 모두 발화해 출처를 가르지 못했음. 판정 결합에서 빼고 보고서의 맥락 정보로만 실음, 07 5.2절)",
+      "basis": "관찰기록 06 3.2절",
+      "short": "앱 전면(맥락)"
+    },
+    {
+      "id": "C-H1",
+      "type": "host_presence",
+      "scope": "command",
+      "level": "circumstantial",
+      "conclusion": "host_presence",
+      "requires": [
+        "win_full"
+      ],
+      "desc": "명령 구간 안에 UAC 승인(Sysmon consent.exe와 High 무결성 자식)이 있으면 그 시점에 PC 앞에 사용자가 있었음. computer use 앱 접근 승인은 응답 기기가 기록되지 않아 PC 현장의 근거가 아님(09 L2733, L3505). 입력 출처를 정하는 규칙이 아님",
+      "basis": "09 부록 A(Sysmon, 보조), 3.x(cuAllowedApps grantedAt), 5.4절 승인 줄",
+      "short": "PC 전용 승인(현장)"
+    },
+    {
+      "id": "C-D1",
+      "type": "input_draft",
+      "scope": "prompt",
+      "level": "circumstantial",
+      "conclusion": "local",
+      "requires": [
+        "win_full"
+      ],
+      "params": {
+        "min_prefix": 20
+      },
+      "short": "PC 입력창 초안(보강)",
+      "desc": "데스크톱 앱 Local Storage의 입력창 초안(composer-draft:*) 문구가 사람 프롬프트와 앞부분이 같으면 PC 입력창에서 입력한 것과 맞음. 초안과 main.log sendMessage는 둘 다 Claude Desktop 렌더러에서 나오므로 독립 원본이 아님. PC 쪽 보강 근거로만 쓰고 확정 판단에 세지 않음",
+      "basis": "09-2 9장(입력창 초안은 sendMessage와 독립 원본이 아님)"
+    },
+    {
+      "id": "C-I2",
+      "type": "session_list_origin",
+      "scope": "prompt",
+      "level": "direct",
+      "conclusion": "remote",
+      "requires": [
+        "win_full"
+      ],
+      "short": "세션 목록 origin(휴대폰 시작)",
+      "desc": "데스크톱 앱 IndexedDB의 서버 세션 목록에서 이 PC 세션 행이 origin android, 태그 remote-control-mobile이면 휴대폰이 세션을 시작했으므로 첫 프롬프트는 원격 입력임. 목록은 계정 단위라 이 PC 세션 ID와 맞는 행만 씀",
+      "basis": "09-1 9.1.5절 I2·I4"
+    }
+  ]
+}

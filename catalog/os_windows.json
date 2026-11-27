@@ -1,0 +1,543 @@
+{
+  "catalog_version": "2026-11-04.1",
+  "product": "os_windows",
+  "basis": [
+    "06_도구설계_원격명령재구성.md 4.2~4.3, 6.2",
+    "도구/수집대상_목록.md 1.1, 1.2, 1.4",
+    "관찰기록 01(Sysmon·Prefetch)"
+  ],
+  "notes": [
+    "제품에 속하지 않는 Windows 공통 대상이다. 서비스 식별은 이 정의의 표지를 환경 정보(Sysmon 설치 등)로만 보고한다."
+  ],
+  "signatures": [
+    {
+      "id": "os_windows.sysmon_service",
+      "device": "W",
+      "kind": "service",
+      "value": "Sysmon*",
+      "collection_path": "context.json:$.services[*].Name",
+      "role": "environment"
+    },
+    {
+      "id": "os_windows.sysmon_log",
+      "device": "W",
+      "kind": "file_exists",
+      "value": "Microsoft-Windows-Sysmon/Operational",
+      "collection_path": "evtx\\Microsoft-Windows-Sysmon%4Operational.evtx",
+      "role": "environment"
+    },
+    {
+      "id": "os_windows.event_logs",
+      "device": "W",
+      "kind": "file_exists",
+      "value": "wevtutil epl 결과",
+      "collection_path": "evtx\\*.evtx",
+      "role": "environment"
+    },
+    {
+      "id": "os_windows.prefetch",
+      "device": "W",
+      "kind": "file_exists",
+      "value": "%SystemRoot%\\Prefetch\\*.pf",
+      "collection_path": "prefetch\\*.pf",
+      "role": "environment"
+    },
+    {
+      "id": "os_windows.srum",
+      "device": "W",
+      "kind": "file_exists",
+      "value": "%SystemRoot%\\System32\\sru\\SRUDB.dat",
+      "collection_path": "srum\\SRUDB.dat",
+      "role": "environment"
+    }
+  ],
+  "artifacts": [
+    {
+      "id": "os.work_dir",
+      "device": "W",
+      "path": "C:\\remote\\<제품>",
+      "collection_path": "work",
+      "method": "copy",
+      "volatility": 5,
+      "parser": null,
+      "required": false,
+      "basis": [
+        "도구/수집대상_목록.md 1.1(가) 에이전트 결과 파일"
+      ],
+      "from_script": "collect_win.ps1",
+      "list_rows": [
+        "1.1가-5"
+      ],
+      "note": "-WorkDir 기본값. -NoWorkDir 이면 제외."
+    },
+    {
+      "id": "os.extra_paths",
+      "device": "W",
+      "path": "-ExtraPaths 로 받은 경로",
+      "collection_path": "extra_*",
+      "method": "copy",
+      "volatility": 5,
+      "parser": null,
+      "required": false,
+      "basis": [
+        "도구/수집대상_목록.md 1.1(가)"
+      ],
+      "from_script": "collect_win.ps1",
+      "list_rows": [
+        "1.1가-6"
+      ]
+    },
+    {
+      "id": "os.recycle_bin",
+      "device": "W",
+      "path": "%SystemDrive%\\$Recycle.Bin\\<현재 사용자 SID>",
+      "collection_path": "recycle_bin",
+      "method": "copy",
+      "volatility": 5,
+      "parser": "claude_desktop",
+      "required": false,
+      "basis": [
+        "설계서 6.1(휴지통 $I)",
+        "관찰기록 S1 P17"
+      ],
+      "from_script": "collect_win.ps1",
+      "list_rows": [
+        "1.1나-11"
+      ]
+    },
+    {
+      "id": "os.excluded_dirs",
+      "device": "W",
+      "path": "복사 대상 안의 제외 폴더(-ExcludeDirName)",
+      "collection_path": "<대상 이름>\\<상대 경로>",
+      "method": "list_hash",
+      "volatility": 5,
+      "parser": null,
+      "required": false,
+      "basis": [
+        "도구/수집대상_목록.md 1.1(다), 4장"
+      ],
+      "from_script": "collect_win.ps1",
+      "list_rows": [
+        "1.1다-5"
+      ],
+      "exclude_names": [
+        "vm_bundles",
+        "claude-code",
+        "claude-code-vm",
+        "skills-plugin",
+        ".tmp",
+        ".git",
+        "Crashpad",
+        "GPUCache",
+        "GrShaderCache",
+        "Code Cache",
+        "Dawn*Cache",
+        "ShaderCache",
+        "component_crx_cache",
+        "WasmTtsEngine",
+        "WidevineCdm",
+        "OnDeviceHeadSuggestModel",
+        "CertificateRevocation",
+        "ActorSafetyLists",
+        "hyphen-data",
+        "ZxcvbnData"
+      ],
+      "exclude_names_codex_extra": [
+        "packages"
+      ],
+      "not_applied_to": [
+        "dot_claude",
+        "work"
+      ]
+    },
+    {
+      "id": "os.usn_journal",
+      "device": "W",
+      "path": "fsutil.exe usn queryjournal C:",
+      "collection_path": "context.json:$.usn_journal_C",
+      "method": "command",
+      "volatility": 5,
+      "parser": null,
+      "required": false,
+      "basis": [
+        "도구/수집대상_목록.md 1.1(라)"
+      ],
+      "from_script": "collect_win.ps1",
+      "list_rows": [
+        "1.1라-1"
+      ]
+    },
+    {
+      "id": "os.w32tm_status",
+      "device": "W",
+      "path": "w32tm.exe /query /status",
+      "collection_path": "context.json:$.w32tm_status",
+      "method": "command",
+      "volatility": 5,
+      "parser": null,
+      "required": false,
+      "basis": [
+        "도구/수집대상_목록.md 1.1(라)",
+        "설계서 4.3.1(시계)"
+      ],
+      "from_script": "collect_win.ps1",
+      "list_rows": [
+        "1.1라-2"
+      ]
+    },
+    {
+      "id": "os.ipv4",
+      "device": "W",
+      "path": "Get-NetIPAddress -AddressFamily IPv4 (127.0.0.1 제외)",
+      "collection_path": "context.json:$.ipv4",
+      "method": "command",
+      "volatility": 5,
+      "parser": null,
+      "required": false,
+      "basis": [
+        "도구/수집대상_목록.md 1.1(라)"
+      ],
+      "from_script": "collect_win.ps1",
+      "list_rows": [
+        "1.1라-3"
+      ]
+    },
+    {
+      "id": "os.services",
+      "device": "W",
+      "path": "Get-Service (cowork|claude|codex|openai|sysmon)",
+      "collection_path": "context.json:$.services",
+      "method": "command",
+      "volatility": 5,
+      "parser": null,
+      "required": true,
+      "basis": [
+        "설계서 06 4.1~4.2, 6.1, 6.3 4.2(실행 상태)"
+      ],
+      "from_script": "collect_win.ps1",
+      "list_rows": [
+        "1.1라-5"
+      ]
+    },
+    {
+      "id": "os.env_disable_updates",
+      "device": "W",
+      "path": "사용자 환경 변수 DISABLE_UPDATES",
+      "collection_path": "context.json:$.env_DISABLE_UPDATES",
+      "method": "command",
+      "volatility": 5,
+      "parser": null,
+      "required": false,
+      "basis": [
+        "도구/수집대상_목록.md 1.1(라)"
+      ],
+      "from_script": "collect_win.ps1",
+      "list_rows": [
+        "1.1라-11"
+      ]
+    },
+    {
+      "id": "os.os_build_tz",
+      "device": "W",
+      "path": "Win32_OperatingSystem.BuildNumber, Get-TimeZone",
+      "collection_path": [
+        "context.json:$.os_build",
+        "context.json:$.tz"
+      ],
+      "method": "command",
+      "volatility": 5,
+      "parser": null,
+      "required": true,
+      "basis": [
+        "도구/수집대상_목록.md 1.1(라)",
+        "설계서 7(시간대)"
+      ],
+      "from_script": "collect_win.ps1",
+      "list_rows": [
+        "1.1라-12"
+      ]
+    },
+    {
+      "id": "os.evtx_security",
+      "device": "W",
+      "path": "wevtutil epl Security",
+      "collection_path": "evtx\\Security.evtx",
+      "method": "command",
+      "volatility": 6,
+      "parser": "win_evtjson",
+      "required": false,
+      "basis": [
+        "도구/수집대상_목록.md 1.2",
+        "설계서 6.2"
+      ],
+      "from_script": "collect_win_bundle_end.ps1",
+      "list_rows": [
+        "1.2-1"
+      ]
+    },
+    {
+      "id": "os.evtx_system",
+      "device": "W",
+      "path": "wevtutil epl System",
+      "collection_path": "evtx\\System.evtx",
+      "method": "command",
+      "volatility": 6,
+      "parser": "win_evtjson",
+      "required": false,
+      "basis": [
+        "도구/수집대상_목록.md 1.2",
+        "설계서 6.2"
+      ],
+      "from_script": "collect_win_bundle_end.ps1",
+      "list_rows": [
+        "1.2-2"
+      ]
+    },
+    {
+      "id": "os.evtx_application",
+      "device": "W",
+      "path": "wevtutil epl Application",
+      "collection_path": "evtx\\Application.evtx",
+      "method": "command",
+      "volatility": 6,
+      "parser": null,
+      "required": false,
+      "basis": [
+        "도구/수집대상_목록.md 1.2"
+      ],
+      "from_script": "collect_win_bundle_end.ps1",
+      "list_rows": [
+        "1.2-3"
+      ]
+    },
+    {
+      "id": "os.evtx_sysmon",
+      "device": "W",
+      "path": "wevtutil epl Microsoft-Windows-Sysmon/Operational",
+      "collection_path": "evtx\\Microsoft-Windows-Sysmon%4Operational.evtx",
+      "method": "command",
+      "volatility": 6,
+      "parser": "win_evtjson",
+      "required": true,
+      "basis": [
+        "도구/수집대상_목록.md 1.2",
+        "설계서 6.2"
+      ],
+      "from_script": "collect_win_bundle_end.ps1",
+      "list_rows": [
+        "1.2-4"
+      ]
+    },
+    {
+      "id": "os.evtx_powershell",
+      "device": "W",
+      "path": "wevtutil epl Microsoft-Windows-PowerShell/Operational",
+      "collection_path": "evtx\\Microsoft-Windows-PowerShell%4Operational.evtx",
+      "method": "command",
+      "volatility": 6,
+      "parser": "win_evtjson",
+      "required": false,
+      "basis": [
+        "도구/수집대상_목록.md 1.2",
+        "설계서 6.2"
+      ],
+      "from_script": "collect_win_bundle_end.ps1",
+      "list_rows": [
+        "1.2-5"
+      ]
+    },
+    {
+      "id": "os.prefetch_powershell",
+      "device": "W",
+      "path": "%SystemRoot%\\Prefetch\\POWERSHELL*.pf",
+      "collection_path": "prefetch\\POWERSHELL*.pf",
+      "method": "copy",
+      "volatility": 6,
+      "parser": null,
+      "required": false,
+      "basis": [
+        "도구/수집대상_목록.md 1.2"
+      ],
+      "from_script": "collect_win_bundle_end.ps1",
+      "list_rows": [
+        "1.2-7"
+      ]
+    },
+    {
+      "id": "os.prefetch_pwsh",
+      "device": "W",
+      "path": "%SystemRoot%\\Prefetch\\PWSH*.pf",
+      "collection_path": "prefetch\\PWSH*.pf",
+      "method": "copy",
+      "volatility": 6,
+      "parser": null,
+      "required": false,
+      "basis": [
+        "도구/수집대상_목록.md 1.2"
+      ],
+      "from_script": "collect_win_bundle_end.ps1",
+      "list_rows": [
+        "1.2-8"
+      ]
+    },
+    {
+      "id": "os.prefetch_hxd",
+      "device": "W",
+      "path": "%SystemRoot%\\Prefetch\\HXD*.pf",
+      "collection_path": "prefetch\\HXD*.pf",
+      "method": "copy",
+      "volatility": 6,
+      "parser": null,
+      "required": false,
+      "basis": [
+        "도구/수집대상_목록.md 1.2 프롬프트 세트 v1 실행 프로그램"
+      ],
+      "from_script": "collect_win_bundle_end.ps1",
+      "list_rows": [
+        "1.2-9"
+      ]
+    },
+    {
+      "id": "os.prefetch_winget",
+      "device": "W",
+      "path": "%SystemRoot%\\Prefetch\\WINGET*.pf",
+      "collection_path": "prefetch\\WINGET*.pf",
+      "method": "copy",
+      "volatility": 6,
+      "parser": null,
+      "required": false,
+      "basis": [
+        "도구/수집대상_목록.md 1.2"
+      ],
+      "from_script": "collect_win_bundle_end.ps1",
+      "list_rows": [
+        "1.2-10"
+      ]
+    },
+    {
+      "id": "os.prefetch_unins",
+      "device": "W",
+      "path": "%SystemRoot%\\Prefetch\\UNINS*.pf",
+      "collection_path": "prefetch\\UNINS*.pf",
+      "method": "copy",
+      "volatility": 6,
+      "parser": null,
+      "required": false,
+      "basis": [
+        "도구/수집대상_목록.md 1.2"
+      ],
+      "from_script": "collect_win_bundle_end.ps1",
+      "list_rows": [
+        "1.2-11"
+      ]
+    },
+    {
+      "id": "os.prefetch_iu",
+      "device": "W",
+      "path": "%SystemRoot%\\Prefetch\\_IU*.pf",
+      "collection_path": "prefetch\\_IU*.pf",
+      "method": "copy",
+      "volatility": 6,
+      "parser": null,
+      "required": false,
+      "basis": [
+        "도구/수집대상_목록.md 1.2"
+      ],
+      "from_script": "collect_win_bundle_end.ps1",
+      "list_rows": [
+        "1.2-12"
+      ]
+    },
+    {
+      "id": "os.prefetch_notepad",
+      "device": "W",
+      "path": "%SystemRoot%\\Prefetch\\NOTEPAD*.pf",
+      "collection_path": "prefetch\\NOTEPAD*.pf",
+      "method": "copy",
+      "volatility": 6,
+      "parser": null,
+      "required": false,
+      "basis": [
+        "도구/수집대상_목록.md 1.2"
+      ],
+      "from_script": "collect_win_bundle_end.ps1",
+      "list_rows": [
+        "1.2-13"
+      ]
+    },
+    {
+      "id": "os.srum",
+      "device": "W",
+      "path": "%SystemRoot%\\System32\\sru\\SRUDB.dat",
+      "collection_path": "srum\\SRUDB.dat",
+      "method": "copy",
+      "volatility": 6,
+      "parser": null,
+      "required": false,
+      "basis": [
+        "도구/수집대상_목록.md 1.2",
+        "설계서 6.2(2차 구현)"
+      ],
+      "from_script": "collect_win_bundle_end.ps1",
+      "list_rows": [
+        "1.2-16"
+      ],
+      "note": "esentutl.exe /y <원본> /vss /d <대상>. 실패하면 오프라인 추출을 안내한다."
+    },
+    {
+      "id": "os.bundle_manifest",
+      "device": "W",
+      "path": "수집본 폴더 전체(이 스크립트가 만든 파일)",
+      "collection_path": "manifest.csv",
+      "method": "list_hash",
+      "volatility": 6,
+      "parser": null,
+      "required": true,
+      "basis": [
+        "도구/수집대상_목록.md 1.2, 3.1"
+      ],
+      "from_script": "collect_win_bundle_end.ps1",
+      "list_rows": [
+        "1.2-17"
+      ]
+    },
+    {
+      "id": "os.clock_ntp",
+      "device": "W",
+      "path": "w32tm.exe /stripchart /computer:<NtpServer> /dataonly",
+      "collection_path": "clock_*.json:$.ntp_offset_ms",
+      "method": "command",
+      "volatility": 1,
+      "parser": null,
+      "required": true,
+      "basis": [
+        "도구/수집대상_목록.md 1.4",
+        "설계서 4.3.1"
+      ],
+      "from_script": "clock_check.ps1",
+      "list_rows": [
+        "1.4-1"
+      ],
+      "note": "수집본 폴더가 아니라 clock 폴더의 JSON 에 저장된다."
+    },
+    {
+      "id": "os.clock_host",
+      "device": "W",
+      "path": "$env:COMPUTERNAME",
+      "collection_path": "clock_*.json:$.host",
+      "method": "command",
+      "volatility": 1,
+      "parser": null,
+      "required": false,
+      "basis": [
+        "도구/수집대상_목록.md 1.4"
+      ],
+      "from_script": "clock_check.ps1",
+      "list_rows": [
+        "1.4-3"
+      ]
+    }
+  ],
+  "rc_indicators": []
+}
